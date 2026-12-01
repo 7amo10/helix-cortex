@@ -91,4 +91,18 @@ public class HelixProducer {
         log.info("Producing application-scoped Helix BatchDispatcher instance");
         return new com.helix.core.batch.BatchDispatcher();
     }
+
+    @Produces
+    @ApplicationScoped
+    public com.helix.core.polyglot.PolyglotBridge producePolyglotBridge() {
+        log.info("Producing application-scoped Helix PolyglotBridge instance");
+        return new com.helix.core.polyglot.PolyglotBridge();
+    }
+
+    public void disposePolyglotBridge(@Disposes com.helix.core.polyglot.PolyglotBridge bridge) {
+        log.info("Disposing Helix PolyglotBridge instance");
+        if (bridge != null) {
+            bridge.close();
+        }
+    }
 }
