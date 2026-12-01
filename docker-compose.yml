@@ -79,6 +79,10 @@ services:
       REDIS_PORT: 6379
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       NODE_ID: cortex-node-1
+      # Runtime distribution mode: 'jvm' (WildFly/HotSpot) or 'native' (GraalVM AOT binary)
+      # For native binary entrypoint deployments, set HELIX_DISTRIBUTION=native and override:
+      # entrypoint: ["/opt/helix/helix-native"]
+      HELIX_DISTRIBUTION: ${HELIX_DISTRIBUTION:-jvm}
       MODEL_STORE_PATH: ${MODEL_STORE_PATH:-/opt/helix/models}
       ONNX_POOL_MAX_SIZE: ${ONNX_POOL_MAX_SIZE:-16}
       ONNX_POOL_MAX_WAIT_MS: ${ONNX_POOL_MAX_WAIT_MS:-500}
@@ -112,6 +116,10 @@ services:
       REDIS_PORT: 6379
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       NODE_ID: cortex-node-2
+      # Runtime distribution mode: 'jvm' (WildFly/HotSpot) or 'native' (GraalVM AOT binary)
+      # For native binary entrypoint deployments, set HELIX_DISTRIBUTION=native and override:
+      # entrypoint: ["/opt/helix/helix-native"]
+      HELIX_DISTRIBUTION: ${HELIX_DISTRIBUTION:-jvm}
       MODEL_STORE_PATH: ${MODEL_STORE_PATH:-/opt/helix/models}
       ONNX_POOL_MAX_SIZE: ${ONNX_POOL_MAX_SIZE:-16}
       ONNX_POOL_MAX_WAIT_MS: ${ONNX_POOL_MAX_WAIT_MS:-500}
