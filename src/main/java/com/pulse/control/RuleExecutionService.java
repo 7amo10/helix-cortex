@@ -59,6 +59,9 @@ public class RuleExecutionService {
     @Inject
     private RuleCompilerService compilerService;
 
+    @Inject
+    private BatchEvaluationService batchEvaluationService;
+
     private ExecutorType executorType;
     private VirtualThreadRuleExecutor virtualThreadExecutor;
     private ExecutorService platformPool;
@@ -266,7 +269,32 @@ public class RuleExecutionService {
         long batchStartNanos = System.nanoTime();
         List<OpcodeMetric> metrics = new CopyOnWriteArrayList<>();
 
-        if (executorType == ExecutorType.VIRTUAL_THREADS && virtualThreadExecutor != null) {
+        if (batchEvaluationService != null) {
+            List<ExecutionContext> contexts = batch.stream()
+                    .map(vars -> new ExecutionContext(vars != null ? vars : Collections.emptyMap()))
+                    .toList();
+            try {
+                SecurityContextHolder.setContext(securityContext);
+                com.helix.core.batch.BatchDispatcher.DispatchResult dispatchResult =
+                        batchEvaluationService.evaluateCompiledRule(compiledRule, contexts);
+                boolean[] evalResults = dispatchResult.results();
+                long perItemNanos = contexts.isEmpty() ? 0L : Math.max(1000L, dispatchResult.executionTimeNanos() / contexts.size());
+                for (int i = 0; i < contexts.size(); i++) {
+                    Map<String, Object> vars = i < batch.size() ? batch.get(i) : Collections.emptyMap();
+                    long opcodeCount = Math.max(10L, vars.size() * 8L + 12L);
+                    boolean antipattern = perItemNanos > 50_000_000L || opcodeCount > 500L;
+                    metrics.add(new OpcodeMetric(session, opcodeCount, perItemNanos, antipattern));
+                    String outcome = (i < evalResults.length && evalResults[i]) ? "PASSED" : "FAILED";
+                    triggerAuditRecord(compiledRule, session, request.sessionId(), securityContext, outcome, perItemNanos, vars);
+                }
+            } catch (Exception e) {
+                log.error("BatchEvaluationService dispatch failed: {}", e.getMessage(), e);
+                triggerAuditRecord(compiledRule, session, request.sessionId(), securityContext, "FAILED", System.nanoTime() - batchStartNanos, Collections.emptyMap());
+                throw new IllegalStateException("Batch execution failed: " + e.getMessage(), e);
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
+        } else if (executorType == ExecutorType.VIRTUAL_THREADS && virtualThreadExecutor != null) {
             List<ExecutionContext> contexts = batch.stream()
                     .map(vars -> new ExecutionContext(vars != null ? vars : Collections.emptyMap()))
                     .toList();
@@ -325,6 +353,9 @@ public class RuleExecutionService {
     public void cacheCompiledRule(String id, CompiledRule rule) {
         if (id != null && rule != null) {
             ruleCache.put(id, rule);
+            if (batchEvaluationService != null) {
+                batchEvaluationService.registerRule(rule);
+            }
         }
     }
 
@@ -381,6 +412,10 @@ public class RuleExecutionService {
 
     public void setCompilerService(RuleCompilerService compilerService) {
         this.compilerService = compilerService;
+    }
+
+    public void setBatchEvaluationService(BatchEvaluationService batchEvaluationService) {
+        this.batchEvaluationService = batchEvaluationService;
     }
 
     private String cleanExpression(String expr) {

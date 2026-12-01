@@ -84,4 +84,11 @@ public class HelixProducer {
             aggregator.close();
         }
     }
+
+    @Produces
+    @ApplicationScoped
+    public com.helix.core.batch.BatchDispatcher produceBatchDispatcher() {
+        log.info("Producing application-scoped Helix BatchDispatcher instance");
+        return new com.helix.core.batch.BatchDispatcher();
+    }
 }
